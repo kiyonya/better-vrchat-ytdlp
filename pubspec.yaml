@@ -1,0 +1,15 @@
+name: better_vrchat_ytdlp
+description: better ytdlp for vrchat.
+version: 0.0.5
+
+environment:
+  sdk: ^3.13.7
+
+# Add regular dependencies here.
+dependencies:
+  path: ^1.9.1
+  urlpattern_dart: ^1.0.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
