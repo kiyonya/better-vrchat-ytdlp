@@ -9,6 +9,8 @@ environment:
 dependencies:
   path: ^1.9.1
   urlpattern_dart: ^1.0.0
+  uuid: ^4.6.0
+  yaml: ^3.1.4
 
 dev_dependencies:
   lints: ^6.0.0

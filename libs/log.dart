@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as path;
 
-
 enum LogLevel {
   debug("Debug"),
   info("Info"),
@@ -22,9 +21,13 @@ class AppLog {
   final IOSink _sink;
 
   bool _closed = false;
+  Future<void> _pending = Future<void>.value();
 
   static Future<AppLog?> create(Directory logDir) async {
     try {
+      if (!await logDir.exists()) {
+        await logDir.create(recursive: true);
+      }
       final String baseName = _formatTimestamp(
         DateTime.now(),
         forFileName: true,
@@ -66,31 +69,41 @@ class AppLog {
     }
   }
 
-  Future<void> close() async {
-    if (_closed) {
-      return;
-    }
-    _closed = true;
-    try {
-      await _sink.flush();
-      await _sink.close();
-    } on Object catch (error) {
-      stderr.writeln("cannot close run log: $error");
-    }
+  Future<void> close() {
+    return _enqueue(() async {
+      if (_closed) {
+        return;
+      }
+      _closed = true;
+      try {
+        await _sink.flush();
+        await _sink.close();
+      } on Object catch (error) {
+        stderr.writeln("cannot close run log: $error");
+      }
+    });
   }
 
-  Future<void> _write(LogLevel level, String message) async {
-    if (_closed) {
-      return;
-    }
-    try {
-      _sink.writeln(
-        "${_formatTimestamp(DateTime.now())} ${level.label.padRight(10)} - $message",
-      );
-      await _sink.flush();
-    } on Object catch (error) {
-      stderr.writeln("cannot write run log: $error");
-    }
+  Future<void> _enqueue(Future<void> Function() action) {
+    final Future<void> result = _pending.then((_) => action());
+    _pending = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<void> _write(LogLevel level, String message) {
+    return _enqueue(() async {
+      if (_closed) {
+        return;
+      }
+      try {
+        _sink.writeln(
+          "${_formatTimestamp(DateTime.now())} ${level.label.padRight(10)} - $message",
+        );
+        await _sink.flush();
+      } on Object catch (error) {
+        stderr.writeln("cannot write run log: $error");
+      }
+    });
   }
 
   static String _formatTimestamp(DateTime time, {bool forFileName = false}) {

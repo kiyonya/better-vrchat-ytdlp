@@ -1,102 +1,142 @@
-import 'dart:convert';
+// ignore_for_file: non_constant_identifier_names
+
 import 'dart:io';
 
-const Map<String, Object?> defaultConfigJson = {
-  "directs": <String>[],
-  "ytdlpExecutable": null,
-  "ytdlpPluginsDir": null,
-  "enableYtdlpCache": true,
-  "ytdlpCacheDir": null,
-  "ytdlpCwd": null,
-  "proxy": "system",
-  "enableLog": true,
-  "logDir": null,
-  "cookiesFile": null,
-  "jsRuntimeType": null,
-  "jsRuntimePath": null,
-  "customArguments": <String>[],
-  "deleteArguments": <String>[],
-};
+import 'package:yaml/yaml.dart';
+
+const String defaultConfigYaml = r'''
+rules:
+  direct:
+    - "*://cdn.pypy.dance/*"
+    - "*://806bb815.cdn.pypy.dance/*"
+    - "*://dance.judy.moe/*"
+    - "*://judy.b-cdn.net/*"
+    - "*://*cdn.pypy.dance/*"
+    - "*://*bilivideo.com/*"
+    - "*://bili.nekocha.top/*"
+    - "*://*googlevideo.com/*"
+    - "*://api.udon.dance/Api/Songs/play*"
+    - "*://play.udon.dance/*"
+    - "*://api.kipfel.vrchat.org.cn/v3/vrc-danmaku*"
+  preflight:
+    - "*://api.pypy.dance/*"
+
+proxy:
+  enable: true
+  proxy-server: "system"
+
+log:
+  enable: true
+  log-dir: "${APP_CONTENT_DIR}/logs"
+
+ytdlp:
+  executable: "${APP_BIN_DIR}/yt-dlp.exe"
+  cwd: "${APP_DIR}"
+  js-runtime:
+    name: "quickjs"
+    path: "${APP_BIN_DIR}/qjs.exe"
+  cookies:
+    enable: true
+    cookies-txt: "${APP_CONTENT_DIR}/cookies.txt"
+  cache:
+    enable: true
+    cache-dir: "${APP_CONTENT_DIR}/cache"
+    remove-vrchat-cache-config: true
+  custom-arguments: []
+  delete-arguments: []
+
+lock-file: true
+''';
+
+class RulesConfig {
+  const RulesConfig({
+    this.Direct = const <String>[],
+    this.Preflight = const <String>[],
+  });
+
+  final List<String> Direct;
+  final List<String> Preflight;
+}
+
+class ProxyConfig {
+  const ProxyConfig({this.Enable = true, this.ProxyServer = "system"});
+
+  final bool Enable;
+  final String? ProxyServer;
+}
+
+class LogConfig {
+  const LogConfig({this.Enable = true, this.LogDir});
+
+  final bool Enable;
+  final String? LogDir;
+}
+
+class JsRuntimeConfig {
+  const JsRuntimeConfig({this.Name, this.Path});
+
+  final String? Name;
+  final String? Path;
+}
+
+class CookiesConfig {
+  const CookiesConfig({this.Enable = true, this.CookiesTxt});
+
+  final bool Enable;
+  final String? CookiesTxt;
+}
+
+class CacheConfig {
+  const CacheConfig({
+    this.Enable = true,
+    this.CacheDir,
+    this.RemoveVrchatCacheConfig = false,
+  });
+
+  final bool Enable;
+  final String? CacheDir;
+  final bool RemoveVrchatCacheConfig;
+}
+
+class YtdlpConfig {
+  const YtdlpConfig({
+    this.Executable,
+    this.Cwd,
+    this.JsRuntime = const JsRuntimeConfig(),
+    this.Cookies = const CookiesConfig(),
+    this.Cache = const CacheConfig(),
+    this.CustomArguments = const <String>[],
+    this.DeleteArguments = const <String>[],
+  });
+
+  final String? Executable;
+  final String? Cwd;
+  final JsRuntimeConfig JsRuntime;
+  final CookiesConfig Cookies;
+  final CacheConfig Cache;
+  final List<String> CustomArguments;
+  final List<String> DeleteArguments;
+}
 
 class AppConfig {
   const AppConfig({
-    this.directs = const <String>[],
-    this.ytdlpExecutable,
-    this.ytdlpPluginsDir,
-    this.enableYtdlpCache = true,
-    this.ytdlpCacheDir,
-    this.ytdlpCwd,
-    this.proxy = "system",
-    this.enableLog = true,
-    this.logDir,
-    this.cookiesFile,
-    this.jsRuntimeType,
-    this.jsRuntimePath,
-    this.customArguments = const <String>[],
-    this.deleteArguments = const <String>[],
+    this.Rules = const RulesConfig(),
+    this.Proxy = const ProxyConfig(),
+    this.Log = const LogConfig(),
+    this.Ytdlp = const YtdlpConfig(),
+    this.LockFile = true,
   });
 
-  final List<String> directs;
-  final String? ytdlpExecutable;
-  final String? ytdlpPluginsDir;
-  final bool enableYtdlpCache;
-  final String? ytdlpCacheDir;
-  final String? ytdlpCwd;
-  final String? proxy;
-  final bool enableLog;
-  final String? logDir;
-  final String? cookiesFile;
-  final String? jsRuntimeType;
-  final String? jsRuntimePath;
-  final List<String> customArguments;
-  final List<String> deleteArguments;
+  final RulesConfig Rules;
+  final ProxyConfig Proxy;
+  final LogConfig Log;
+  final YtdlpConfig Ytdlp;
+  final bool LockFile;
 }
 
-const AppConfig defaultAppConfig = AppConfig();
+final AppConfig defaultAppConfig = _fromYaml(loadYaml(defaultConfigYaml));
 
-Future<AppConfig> loadAppConfig(File file) async {
-  if (!await file.exists()) {
-    try {
-      await file.parent.create(recursive: true);
-      await file.writeAsString(
-        const JsonEncoder.withIndent("  ").convert(defaultConfigJson),
-      );
-    } on Object catch (error) {
-      stderr.writeln("cannot create app config: $error");
-    }
-    return defaultAppConfig;
-  }
-  try {
-    final Object? document = jsonDecode(await file.readAsString());
-    if (document is! Map) {
-      return defaultAppConfig;
-    }
-    return AppConfig(
-      directs: _readList<String>(document["directs"])
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList(growable: false),
-      ytdlpExecutable: _readString(document["ytdlpExecutable"]),
-      ytdlpPluginsDir: _readString(document["ytdlpPluginsDir"]),
-      enableYtdlpCache:
-          _readBool(document["enableYtdlpCache"]) ??
-          defaultAppConfig.enableYtdlpCache,
-      ytdlpCacheDir: _readString(document["ytdlpCacheDir"]),
-      ytdlpCwd: _readString(document["ytdlpCwd"]),
-      proxy: _readString(document["proxy"]) ?? defaultAppConfig.proxy,
-      enableLog: _readBool(document["enableLog"]) ?? defaultAppConfig.enableLog,
-      logDir: _readString(document["logDir"]),
-      cookiesFile: _readString(document["cookiesFile"]),
-      jsRuntimeType: _readString(document["jsRuntimeType"]),
-      jsRuntimePath: _readString(document["jsRuntimePath"]),
-      customArguments: _readArgsList(document["customArguments"]),
-      deleteArguments: _readArgsList(document["deleteArguments"]),
-    );
-  } on Object catch (error) {
-    stderr.writeln("cannot load app config: $error");
-    return defaultAppConfig;
-  }
-}
+Object? _get(Object? map, String key) => map is Map ? map[key] : null;
 
 String? _readString(Object? value) {
   if (value is! String) {
@@ -108,16 +148,81 @@ String? _readString(Object? value) {
 
 bool? _readBool(Object? value) => value is bool ? value : null;
 
-List<T> _readList<T>(Object? value) {
+List<String> _readStringList(Object? value) {
   if (value is! List) {
-    return const [];
+    return const <String>[];
   }
-  return value.whereType<T>().toList(growable: false);
-}
-
-List<String> _readArgsList(Object? value) {
-  return _readList<String>(value)
+  return value
+      .whereType<String>()
       .map((item) => item.trim())
       .where((item) => item.isNotEmpty)
       .toList(growable: false);
+}
+
+AppConfig _fromYaml(Object? document) {
+  final Object? rules = _get(document, 'rules');
+  final Object? proxy = _get(document, 'proxy');
+  final Object? log = _get(document, 'log');
+  final Object? ytdlp = _get(document, 'ytdlp');
+  final Object? jsRuntime = _get(ytdlp, 'js-runtime');
+  final Object? cookies = _get(ytdlp, 'cookies');
+  final Object? cache = _get(ytdlp, 'cache');
+
+  return AppConfig(
+    Rules: RulesConfig(
+      Direct: _readStringList(_get(rules, 'direct')),
+      Preflight: _readStringList(_get(rules, 'preflight')),
+    ),
+    Proxy: ProxyConfig(
+      Enable: _readBool(_get(proxy, 'enable')) ?? true,
+      ProxyServer: _readString(_get(proxy, 'proxy-server')) ?? "system",
+    ),
+    Log: LogConfig(
+      Enable: _readBool(_get(log, 'enable')) ?? true,
+      LogDir: _readString(_get(log, 'log-dir')),
+    ),
+    Ytdlp: YtdlpConfig(
+      Executable: _readString(_get(ytdlp, 'executable')),
+      Cwd: _readString(_get(ytdlp, 'cwd')),
+      JsRuntime: JsRuntimeConfig(
+        Name: _readString(_get(jsRuntime, 'name')),
+        Path: _readString(_get(jsRuntime, 'path')),
+      ),
+      Cookies: CookiesConfig(
+        Enable: _readBool(_get(cookies, 'enable')) ?? true,
+        CookiesTxt: _readString(_get(cookies, 'cookies-txt')),
+      ),
+      Cache: CacheConfig(
+        Enable: _readBool(_get(cache, 'enable')) ?? true,
+        CacheDir: _readString(_get(cache, 'cache-dir')),
+        RemoveVrchatCacheConfig:
+            _readBool(_get(cache, 'remove-vrchat-cache-config')) ?? false,
+      ),
+      CustomArguments: _readStringList(_get(ytdlp, 'custom-arguments')),
+      DeleteArguments: _readStringList(_get(ytdlp, 'delete-arguments')),
+    ),
+    LockFile: _readBool(_get(document, 'lock-file')) ?? true,
+  );
+}
+
+Future<AppConfig> loadAppConfig(File file) async {
+  if (!await file.exists()) {
+    try {
+      await file.parent.create(recursive: true);
+      await file.writeAsString(defaultConfigYaml);
+    } on Object catch (error) {
+      stderr.writeln("cannot create app config: $error");
+    }
+    return defaultAppConfig;
+  }
+  try {
+    final Object? document = loadYaml(await file.readAsString());
+    if (document is! Map) {
+      return defaultAppConfig;
+    }
+    return _fromYaml(document);
+  } on Object catch (error) {
+    stderr.writeln("cannot load app config: $error");
+    return defaultAppConfig;
+  }
 }
