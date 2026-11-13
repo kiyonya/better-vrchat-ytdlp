@@ -143,26 +143,26 @@ Future<PreflightResult?> _preflightUrl({
   AppLog? log,
   Duration timeout = const Duration(seconds: 5),
 }) async {
+  final Uri? proxy = _matchProxyUri(proxies, uri);
+  if (proxy != null && proxy.scheme.toLowerCase().startsWith('socks')) {
+    await log?.debug(
+      "preflight skipped: socks proxy ${proxy.scheme} "
+      "is not supported by dart:io HttpClient",
+    );
+    return null;
+  }
   final HttpClient httpClient = HttpClient();
   try {
     httpClient.connectionTimeout = timeout;
     httpClient.idleTimeout = timeout;
     httpClient.findProxy = proxies.keys.isEmpty
         ? null
-        : (Uri uri) {
-            final Uri? proxyUri =
-                proxies[uri.scheme.toLowerCase()] ?? proxies['http'];
-            if (proxyUri != null && proxyUri.host.isNotEmpty) {
-              final String scheme = proxyUri.scheme.toLowerCase();
-              final int port = proxyUri.hasPort
-                  ? proxyUri.port
-                  : (scheme.startsWith('socks') ? 1080 : 80);
-              if (scheme.startsWith('socks')) {
-                return 'SOCKS5 ${proxyUri.host}:$port';
-              }
-              return 'PROXY ${proxyUri.host}:$port';
+        : (Uri _) {
+            if (proxy == null || proxy.host.isEmpty) {
+              return 'DIRECT';
             }
-            return 'DIRECT';
+            final int port = proxy.hasPort ? proxy.port : 80;
+            return 'PROXY ${proxy.host}:$port';
           };
     final req = await httpClient.headUrl(uri);
     req.followRedirects = false;
@@ -229,7 +229,10 @@ Future<({String stdout, String stderr, int exitCode})> _spawnYtdlpProcess({
     throw Exception("cannot find yt-dlp executable");
   }
   //js runtime
-  if (!arguments.containsKey("--js-runtime")) {
+  if (!config.Ytdlp.JsRuntime.Enable) {
+    arguments.remove("--js-runtime");
+    await log?.debug("jsruntime disabled");
+  } else if (!arguments.containsKey("--js-runtime")) {
     final String? jsRuntimeArg = await _resolveJsRuntimeArg(
       config: config,
       appDir: appDir,
@@ -250,24 +253,6 @@ Future<({String stdout, String stderr, int exitCode})> _spawnYtdlpProcess({
         await log?.info("proxy: none (direct)");
       }
     }
-  }
-  //cache
-  if (!arguments.containsKey("--cache-dir") && config.Ytdlp.Cache.Enable) {
-    if (config.Ytdlp.Cache.RemoveVrchatCacheConfig) {
-      arguments.remove("--no-cache-dir");
-      arguments.remove("--rm-cache-dir");
-    }
-    final Directory cacheDir = await _ensureDir(
-      dir: Directory(
-        _resolvePath(
-          config.Ytdlp.Cache.CacheDir,
-          fallback: path.join(_appContentDir(appDir).path, "cache"),
-          appDir: appDir,
-        ),
-      ),
-    );
-    await log?.debug("cache: ${cacheDir.absolute.path}");
-    arguments["--cache-dir"] = cacheDir.absolute.path;
   }
   //cookies
   if (!arguments.containsKey("--cookies") && config.Ytdlp.Cookies.Enable) {
@@ -313,7 +298,6 @@ Future<({String stdout, String stderr, int exitCode})> _spawnYtdlpProcess({
   }
 
   //process
-  final Process process;
   try {
     await log?.info(
       "start yt-dlp process: "
@@ -321,30 +305,23 @@ Future<({String stdout, String stderr, int exitCode})> _spawnYtdlpProcess({
       "arguments=[${processArgs.join(', ')}] "
       "cwd=${ytdlpCwd.absolute.path}",
     );
-    process = await Process.start(
+    final ProcessResult result = await Process.run(
       ytdlpExecutable.absolute.path,
       processArgs,
       workingDirectory: ytdlpCwd.path,
       environment: childEnvironment,
-      mode: ProcessStartMode.normal,
+      stdoutEncoding: const Utf8Codec(allowMalformed: true),
+      stderrEncoding: const Utf8Codec(allowMalformed: true),
     );
-    await log?.info("yt-dlp started, pid=${process.pid}");
-
-    final List<int> childStdout = <int>[];
-    final List<int> childStderr = <int>[];
-    final Future<void> stdoutDone = process.stdout.forEach(childStdout.addAll);
-    final Future<void> stderrDone = process.stderr.forEach(childStderr.addAll);
-    await process.stdin.close();
-    final int code = await process.exitCode;
-    await Future.wait(<Future<void>>[stdoutDone, stderrDone]);
-    final String childStdoutText = utf8
-        .decode(childStdout, allowMalformed: true)
-        .trim();
-    final String childStderrText = utf8
-        .decode(childStderr, allowMalformed: true)
-        .trim();
-
-    return (stderr: childStderrText, stdout: childStdoutText, exitCode: code);
+    await log?.info(
+      "yt-dlp exited: pid=${result.pid}, code=${result.exitCode}",
+    );
+    final istdout = (result.stdout as String).trim();
+    final istderr = (result.stderr as String).trim();
+    await log?.info(istdout);
+    await log?.warning(istderr);
+    if(istderr.isNotEmpty){stderr.writeln(istderr);}
+    return (stderr: istderr, stdout: istdout, exitCode: result.exitCode);
   } catch (e) {
     await log?.error("failed to start yt-dlp: $e");
     rethrow;
@@ -397,7 +374,7 @@ Future<String> _processLoop({
           allowPreflight: false,
         );
       }
-      await log?.info("preflight no redirect: $uri");
+      await log?.info("preflight skipped or no redirect: $uri");
     }
   }
   await log?.info("pass to yt-dlp: ${uri ?? '(no uri)'}");

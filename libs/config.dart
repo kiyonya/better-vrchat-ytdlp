@@ -14,10 +14,13 @@ rules:
     - "*://*cdn.pypy.dance/*"
     - "*://*bilivideo.com/*"
     - "*://bili.nekocha.top/*"
+    - "*://bili.nekocha.moe/*"
     - "*://*googlevideo.com/*"
     - "*://api.udon.dance/Api/Songs/play*"
     - "*://play.udon.dance/*"
     - "*://api.kipfel.vrchat.org.cn/v3/vrc-danmaku*"
+    - "*://biliplayer.91vrchat.com/*"
+    - "*://ckapi.sevenbrothers.cn/bili/*"
   preflight:
     - "*://api.pypy.dance/*"
 
@@ -33,15 +36,12 @@ ytdlp:
   executable: "${APP_BIN_DIR}/yt-dlp.exe"
   cwd: "${APP_DIR}"
   js-runtime:
+    enable: true
     name: "quickjs"
     path: "${APP_BIN_DIR}/qjs.exe"
   cookies:
     enable: true
     cookies-txt: "${APP_CONTENT_DIR}/cookies.txt"
-  cache:
-    enable: true
-    cache-dir: "${APP_CONTENT_DIR}/cache"
-    remove-vrchat-cache-config: true
   custom-arguments: []
   delete-arguments: []
 
@@ -73,8 +73,9 @@ class LogConfig {
 }
 
 class JsRuntimeConfig {
-  const JsRuntimeConfig({this.Name, this.Path});
+  const JsRuntimeConfig({this.Enable = true, this.Name, this.Path});
 
+  final bool Enable;
   final String? Name;
   final String? Path;
 }
@@ -86,25 +87,12 @@ class CookiesConfig {
   final String? CookiesTxt;
 }
 
-class CacheConfig {
-  const CacheConfig({
-    this.Enable = true,
-    this.CacheDir,
-    this.RemoveVrchatCacheConfig = false,
-  });
-
-  final bool Enable;
-  final String? CacheDir;
-  final bool RemoveVrchatCacheConfig;
-}
-
 class YtdlpConfig {
   const YtdlpConfig({
     this.Executable,
     this.Cwd,
     this.JsRuntime = const JsRuntimeConfig(),
     this.Cookies = const CookiesConfig(),
-    this.Cache = const CacheConfig(),
     this.CustomArguments = const <String>[],
     this.DeleteArguments = const <String>[],
   });
@@ -113,7 +101,6 @@ class YtdlpConfig {
   final String? Cwd;
   final JsRuntimeConfig JsRuntime;
   final CookiesConfig Cookies;
-  final CacheConfig Cache;
   final List<String> CustomArguments;
   final List<String> DeleteArguments;
 }
@@ -166,7 +153,6 @@ AppConfig _fromYaml(Object? document) {
   final Object? ytdlp = _get(document, 'ytdlp');
   final Object? jsRuntime = _get(ytdlp, 'js-runtime');
   final Object? cookies = _get(ytdlp, 'cookies');
-  final Object? cache = _get(ytdlp, 'cache');
 
   return AppConfig(
     Rules: RulesConfig(
@@ -185,18 +171,13 @@ AppConfig _fromYaml(Object? document) {
       Executable: _readString(_get(ytdlp, 'executable')),
       Cwd: _readString(_get(ytdlp, 'cwd')),
       JsRuntime: JsRuntimeConfig(
+        Enable: _readBool(_get(jsRuntime, 'enable')) ?? true,
         Name: _readString(_get(jsRuntime, 'name')),
         Path: _readString(_get(jsRuntime, 'path')),
       ),
       Cookies: CookiesConfig(
         Enable: _readBool(_get(cookies, 'enable')) ?? true,
         CookiesTxt: _readString(_get(cookies, 'cookies-txt')),
-      ),
-      Cache: CacheConfig(
-        Enable: _readBool(_get(cache, 'enable')) ?? true,
-        CacheDir: _readString(_get(cache, 'cache-dir')),
-        RemoveVrchatCacheConfig:
-            _readBool(_get(cache, 'remove-vrchat-cache-config')) ?? false,
       ),
       CustomArguments: _readStringList(_get(ytdlp, 'custom-arguments')),
       DeleteArguments: _readStringList(_get(ytdlp, 'delete-arguments')),

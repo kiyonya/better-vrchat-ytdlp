@@ -6,7 +6,6 @@
 VRChat 自带的 yt-dlp 不会主动使用系统代理，解析视频时也相对较慢 （真的很慢而且开代理时反而会更慢）。本项目在不修改 VRChat 的前提下，作为 `yt-dlp.exe` 的替代入口。
 
 - 自动检测并使用系统代理。
-- 启用缓存目录，减少重复解析耗时。
 - 使用 QuickJS JavaScript Runtime。
 - 支持 Cookies、追加参数、删除参数、URL 直通和运行日志。
 - 原样转发 yt-dlp。
@@ -34,8 +33,6 @@ VRChat 自带的 yt-dlp 不会主动使用系统代理，解析视频时也相�
   "directs": ["*://cdn.pypy.dance/*","*://*.cdn.pypy.dance/*","*://play.udon.dance","*://global-cdn.dudufit.dance/videos/*","*://*bilivideo.com/*","*://api.kipfel.vrchat.org.cn/v3/vrc-danmaku/*","*://bili.nekocha.top/*","*://*googlevideo.com/*"],
   "ytdlpExecutable": null,
   "ytdlpPluginsDir": null,
-  "enableYtdlpCache": true,
-  "ytdlpCacheDir": null,
   "ytdlpCwd": null,
   "proxy": "system",
   "enableLog": true,
@@ -55,8 +52,6 @@ VRChat 自带的 yt-dlp 不会主动使用系统代理，解析视频时也相�
 | `directs` | string[] | `[]` | URLPattern 匹配规则。匹配的 URL 直接输出，不传给 yt-dlp |
 | `ytdlpExecutable` | string \| null | `null` | 自定义原生 yt-dlp 路径。默认为 `<app>/yt-dlp/bin/yt-dlp.exe` |
 | `ytdlpPluginsDir` | string \| null | `null` | 预留字段，当前版本会解析但不会传给 yt-dlp |
-| `enableYtdlpCache` | bool | `true` | 是否启用缓存目录 |
-| `ytdlpCacheDir` | string \| null | `null` | 缓存目录。默认为 `<app>/yt-dlp/cache` |
 | `ytdlpCwd` | string \| null | `null` | yt-dlp 工作目录，同时用于子进程的 `TEMP` 和 `TMP`。默认为程序所在目录 |
 | `proxy` | string \| null | `"system"` | 代理设置。`"system"` 表示自动检测系统代理，也可填写 `http://127.0.0.1:7890` |
 | `enableLog` | bool | `true` | 是否写入运行日志 |

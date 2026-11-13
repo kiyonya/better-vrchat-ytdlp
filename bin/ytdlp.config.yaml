@@ -1,0 +1,33 @@
+rules:
+  direct:
+    - "*://cdn.pypy.dance/*"
+    - "*://*cdn.pypy.dance/*"
+    - "*://*bilivideo.com/*"
+    - "*://bili.nekocha.top/*"
+    - "*://*googlevideo.com/*"
+  preflight:
+    - "*://api.pypy.dance/*"
+    - "*://oss.wangqaq.com/storage-file*"
+
+proxy:
+  enable: true
+  proxy-server: "system"
+
+log:
+  enable: true
+  log-dir: "${APP_CONTENT_DIR}/logs"
+
+ytdlp:
+  executable: "${APP_BIN_DIR}/yt-dlp.exe"
+  cwd: "${APP_DIR}"
+  js-runtime:
+    enable: true
+    name: "quickjs"
+    path: "${APP_BIN_DIR}/qjs.exe"
+  cookies:
+    enable: true
+    cookies-txt: "${APP_CONTENT_DIR}/cookies.txt"
+  custom-arguments: []
+  delete-arguments: []
+
+lock-file: true

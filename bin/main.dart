@@ -53,15 +53,14 @@ Map<String, String> parseArgumentsMap(List<String> args) {
 
 Future<void> main(List<String> args) async {
   try {
+    final Directory appDir = getApplicationDirectory();
+    final File configFile = File(path.join(appDir.path, "ytdlp.config.yaml"));
+    final AppConfig config = await loadAppConfig(configFile);
     if (args.isEmpty) {
       exitCode = 1;
       stderr.write("no params provided");
       return;
     }
-    final Directory appDir = getApplicationDirectory();
-    final File configFile = File(path.join(appDir.path, "ytdlp.config.yaml"));
-    final AppConfig config = await loadAppConfig(configFile);
-
     final Uri? uri = getLastUrlArgument(args);
 
     final List<String> optionArgs = uri != null
@@ -86,20 +85,21 @@ Future<void> main(List<String> args) async {
     );
     stdout.write(result);
     exitCode = 0;
-  } catch (e) {
-
+  } catch (e,st) {
     if (e is YTDlpStdException) {
-      stderr.write(e.stderr);
+      stderr.writeln(e.stderr);
       final int code = e.exitCode;
       exitCode = code != 0 ? code : 1;
     } else {
-      stderr.addError(e);
+      stderr.writeln(e);
+      stderr.writeln(st);
       exitCode = 1;
     }
-
   } finally {
-    await stdout.flush();
-    await stderr.flush();
+    await Future.wait([
+      stdout.flush().catchError((_) {}),
+      stderr.flush().catchError((_) {}),
+    ]);
     await selfLockReadOnly();
   }
 }

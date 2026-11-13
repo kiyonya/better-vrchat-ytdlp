@@ -1,6 +1,6 @@
 name: better_vrchat_ytdlp
 description: better ytdlp for vrchat.
-version: 0.0.5
+version: 0.1.0
 
 environment:
   sdk: ^3.13.7
