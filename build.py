@@ -33,19 +33,22 @@ def _patch_dis_unpack_opargs():
 if sys.version_info[:2] == (3, 10):
     _patch_dis_unpack_opargs()
 
-
 PyInstaller.__main__.run([
     "better-yt-dlp/main.py",
     "--onefile", "--noconfirm", "--clean",
     "--name", "yt-dlp",
-    "--collect-all", "yt_dlp",
-    "--collect-all", "yt_dlp_ejs",
-    "--collect-all", "urlpattern",
+    "--collect-submodules", "yt_dlp",
+    "--collect-data", "yt_dlp",
+    "--collect-binaries", "yt_dlp",
+    "--collect-submodules", "yt_dlp_ejs",
+    "--collect-data", "yt_dlp_ejs",
+    "--collect-submodules", "urlpattern",
+    "--collect-data", "urlpattern",
     "--hidden-import", "socks",
     "--hidden-import", "urllib3.contrib.socks",
     "--add-data", "better-yt-dlp/bin/qjs.exe;bin",
     "--add-data", "better-yt-dlp/bin/libwinpthread-1.dll;bin",
-    "-i","./icon/icon.ico",
-    "--runtime-tmpdir", 
+    "-i", "./icon/icon.ico",
+    "--runtime-tmpdir",
     r"%USERPROFILE%\AppData\LocalLow\VRChat\VRChat\Tools",
 ])
