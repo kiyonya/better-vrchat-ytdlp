@@ -40,6 +40,7 @@ PyInstaller.__main__.run([
     "--name", "yt-dlp",
     "--collect-all", "yt_dlp",
     "--collect-all", "yt_dlp_ejs",
+    "--collect-all", "urlpattern",
     "--hidden-import", "socks",
     "--hidden-import", "urllib3.contrib.socks",
     "--add-data", "better-yt-dlp/bin/qjs.exe;bin",

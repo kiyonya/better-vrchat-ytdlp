@@ -9,3 +9,4 @@ ytdlp-appdata
 *cookie.txt
 *cookies.txt
 *.env
+.venv

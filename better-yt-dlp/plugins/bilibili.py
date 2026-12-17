@@ -1,3 +1,4 @@
+# https://github.com/kiyonya/BiliParser-API
 import hashlib
 import hmac
 import secrets
@@ -6,6 +7,8 @@ import uuid
 from urllib.parse import quote
 
 import requests
+
+ALLOW_URL_PATTERNS = ["*://bilibili.com/*", "*://*.bilibili.com/*"]
 
 _BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
